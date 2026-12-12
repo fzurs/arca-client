@@ -28,5 +28,12 @@ Código, docstrings, mensajes y README en español.
 - `SECLEVEL=1` en TLS (`transport.py`): en homologación para todo y en producción solo para
   `servicios1.afip.gov.ar` (WSFEv1, WSCDC; el WSAA no lo necesita). Todas las llamadas usan `operation_timeout`.
 
+## Skill para agentes
+`plugins/arca-client/skills/arca-client/` documenta la librería para agentes de otros proyectos.
+Si cambia la API pública o el comportamiento ante errores, actualizarla en el mismo PR. Al subir
+de versión, actualizar también `version` en `plugins/arca-client/.claude-plugin/plugin.json` y
+`.claude-plugin/marketplace.json`.
+`tests/test_skill.py` falla si no coinciden.
+
 ## Commits
 Mensajes en español. Solo commitear/pushear cuando el usuario lo pide.

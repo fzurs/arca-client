@@ -49,4 +49,4 @@ select = ["E", "F", "I", "UP", "B"]
 testpaths = ["tests"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/", "tests/", "examples/", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["src/", "tests/", "examples/", "plugins/", ".claude-plugin/", "README.md", "CHANGELOG.md", "LICENSE"]
