@@ -374,6 +374,62 @@ def test_corte_despues_de_autorizar_recupera_el_cae(wsfe):
     assert list(wsfe.fake.autorizados) == [42]  # una sola factura emitida
 
 
+def _respuesta_ilegible(wsfe):
+    """ARCA autoriza, pero la fecha de la respuesta viene en un formato que no se puede leer."""
+    original = wsfe.fake.FECAESolicitar
+
+    def solicitar(**kwargs):
+        result = original(**kwargs)
+        result.FeDetResp.FECAEDetResponse[0].CbteFch = "19/10/2026"
+        return result
+
+    wsfe.fake.FECAESolicitar = solicitar
+
+
+def test_respuesta_autorizada_ilegible_se_verifica(wsfe):
+    """Un campo que no se puede leer no es un ValueError (como si no se hubiera emitido)."""
+    _respuesta_ilegible(wsfe)
+    factura = wsfe.create_invoice_c(1, "1500.50", fecha=date(2026, 10, 19))
+    assert (factura.numero, factura.cae) == (42, "76123456789012")
+    assert factura.fecha == date(2026, 10, 19)
+    assert len(_consultas(wsfe)) == 1
+    assert list(wsfe.fake.autorizados) == [42]
+
+
+def test_respuesta_ilegible_sin_poder_verificar_no_es_segura(wsfe):
+    _respuesta_ilegible(wsfe)
+    wsfe.fake.consultas_fallidas = 99
+    with pytest.raises(WSFEConnectionError) as exc:
+        wsfe.create_invoice_c(1, 10)
+    assert exc.value.safe_to_retry is False
+    assert exc.value.numero == 42
+    assert exc.value.respuesta is not None
+
+
+def test_error_inesperado_de_la_llamada_se_verifica(wsfe):
+    """Un ValueError de zeep al convertir la respuesta llega cuando ARCA ya autorizó."""
+    original = wsfe.fake.FECAESolicitar
+
+    def solicitar(**kwargs):
+        original(**kwargs)
+        raise ValueError("invalid literal for int() with base 10")
+
+    wsfe.fake.FECAESolicitar = solicitar
+    factura = wsfe.create_invoice_c(1, "1500.50", fecha=date(2026, 10, 19))
+    assert (factura.numero, factura.cae) == (42, "76123456789012")
+    assert list(wsfe.fake.autorizados) == [42]
+
+
+def test_error_inesperado_sin_emitir_es_seguro_reintentar(wsfe):
+    def solicitar(**kwargs):
+        raise TypeError("no se pudo armar el pedido")
+
+    wsfe.fake.FECAESolicitar = solicitar
+    with pytest.raises(WSFEConnectionError) as exc:
+        wsfe.create_invoice_c(1, 10)
+    assert exc.value.safe_to_retry is True
+
+
 def test_corte_antes_de_autorizar_es_seguro_reintentar(wsfe):
     wsfe.fake.corte = "antes"
     with pytest.raises(WSFEConnectionError) as exc:

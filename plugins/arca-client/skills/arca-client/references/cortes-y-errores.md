@@ -26,7 +26,7 @@ tener CUIT y CAE: no la loguees sin filtrar).
 
 | Excepción | ¿Se emitió? | Estado sugerido |
 |---|---|---|
-| `ValueError`, `TypeError` | No (validación local) | `rechazado` (error de datos) |
+| `ValueError`, `TypeError` | No (validación local). Hasta 0.6.1 también podía ser una respuesta autorizada que no se pudo leer: con esa versión, `verificar` | `rechazado` (error de datos) |
 | `WSFEError` | No (rechazo explícito de ARCA) | `rechazado`, con `e.codes`, `e.errores`, `e.observaciones` |
 | `WSAAError` | No (autenticación, antes de enviar) | `rechazado` con un mensaje según `e.code` |
 | `requests.RequestException` | No: la librería atrapa las de `FECAESolicitar`, así que estas son de antes (último número, ticket, WSDL) | `rechazado` ("no se pudo conectar") |
