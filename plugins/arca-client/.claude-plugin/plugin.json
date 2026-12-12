@@ -1,0 +1,11 @@
+{
+  "name": "arca-client",
+  "description": "Cómo usar arca-client: factura electrónica A, B y C (WSFEv1), constatación (WSCDC), constancia de inscripción (WSPCI) e integración con Django y React",
+  "version": "0.6.1",
+  "author": {
+    "name": "fzurs"
+  },
+  "repository": "https://github.com/fzurs/arca-client",
+  "license": "MIT",
+  "keywords": ["arca", "afip", "factura-electronica", "wsfe", "django"]
+}

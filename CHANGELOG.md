@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/) (en `0.x`, la versión minor puede traer cambios de comportamiento: están marcados abajo).
 
+## [Sin publicar]
+
+### Agregado
+
+- Skill para Claude Code que enseña a usar la librería en otros proyectos (`plugins/arca-client/`), instalable como plugin desde este repo (`/plugin install arca-client --marketplace fzurs/arca-client`). Cubre emisión A, B y C, cortes y reconciliación, caché del ticket de acceso según el despliegue (con ejemplos en Postgres con `pg_advisory_lock` y en Redis), WSCDC, WSPCI e integración con Django y React. `tests/test_skill.py` verifica que lo que menciona exista en la API.
+
 ## [0.6.1] - 2026-11-14
 
 ### Corregido

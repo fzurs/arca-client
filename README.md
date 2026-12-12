@@ -436,6 +436,36 @@ Los SoapFault del WSAA se convierten en `WSAAError`, con `code` (ej. `cms.cert.e
 - **PDF sin emojis ni escrituras asiáticas.** Liberation Sans no las cubre: esos caracteres se reemplazan por `?`.
 - **WSPCI probado solo en homologación y con pocos casos.** Falta probarlo en producción. Tampoco se confirmó si el impuesto 32 es IVA exento ni cómo responde ARCA con una CUIL. Otros estados de impuesto, además de `AC` y `NA`, se tratan como no vigentes. Se puede probar con `tests/integration/test_wspci.py`.
 
+## Uso con agentes (Claude Code)
+
+El repo incluye una skill para que Claude Code sepa usar la librería en otros proyectos:
+qué método usar según emisor y receptor, cómo no duplicar facturas ante un corte, dónde
+guardar el ticket de acceso con varios procesos o contenedores, y el patrón de
+integración con Django y React. Está en
+[`plugins/arca-client/skills/arca-client/`](plugins/arca-client/skills/arca-client/SKILL.md).
+
+Para instalarla como plugin (se actualiza con `/plugin update`):
+
+```
+/plugin install arca-client --marketplace fzurs/arca-client
+```
+
+En versiones de Claude Code anteriores a la 2.1.275:
+`/plugin marketplace add fzurs/arca-client` y después `/plugin install arca-client@arca-client`.
+
+Para que la tenga todo el equipo sin instalar nada, copiala al repo del proyecto en
+`.claude/skills/` y commiteala (para actualizarla, se vuelve a correr):
+
+```bash
+mkdir -p .claude/skills
+curl -sL https://github.com/fzurs/arca-client/archive/refs/heads/main.tar.gz \
+  | tar -xz -C .claude/skills --strip-components=4 arca-client-main/plugins/arca-client/skills/arca-client
+```
+
+La skill está escrita para la versión de la librería con la que se publica. Un test
+(`tests/test_skill.py`) verifica que los métodos, parámetros y excepciones que menciona
+existan.
+
 ## Desarrollo
 
 ```bash
