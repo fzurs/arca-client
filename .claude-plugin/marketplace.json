@@ -11,7 +11,7 @@
       "name": "arca-client",
       "source": "./plugins/arca-client",
       "description": "Cómo usar arca-client: factura electrónica A, B y C (WSFEv1), constatación (WSCDC), constancia de inscripción (WSPCI) e integración con Django y React",
-      "version": "0.6.1"
+      "version": "0.6.2"
     }
   ]
 }
