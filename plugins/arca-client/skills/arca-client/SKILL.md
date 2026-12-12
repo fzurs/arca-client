@@ -39,7 +39,7 @@ detalles.
 
 | Excepción al emitir | ¿Se emitió? | Qué hacer |
 |---|---|---|
-| `ValueError` o `TypeError` | No: validación local, antes de llamar (`TypeError` = importe `float`) | Corregir los datos |
+| `ValueError` o `TypeError` | No: validación local, antes de llamar (`TypeError` = importe `float`). Hasta 0.6.1, también salía de una respuesta autorizada que no se podía leer: con esa versión, "verificar" | Corregir los datos |
 | `WSFEError` | No: ARCA lo rechazó (códigos en `e.codes`) | Mostrar `e.errores` y `e.observaciones` |
 | `WSAAError` | No: falló la autenticación, antes de enviar | Revisar el certificado; reintentar solo si `e.retryable` |
 | `WSFEConnectionError` con `safe_to_retry=True` | No: ARCA confirmó que no lo registra | Se puede reintentar **una vez** |

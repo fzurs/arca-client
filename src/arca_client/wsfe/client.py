@@ -622,7 +622,7 @@ class WSFE:
                 },
             }
             try:
-                result = service.FECAESolicitar(Auth=auth, FeCAEReq=request)
+                result = _solicitar_cae(service, auth, request)
                 return _parse_cae_response(result, **datos)
             except WSFEError as error:
                 # Solo un rechazo explícito por número admite reintento: no se emitió nada.
@@ -925,7 +925,41 @@ def _cbte_asoc(asociado: ComprobanteAsociado) -> dict:
 # --- Respuestas ----------------------------------------------------------------
 
 
+def _solicitar_cae(service, auth: dict, request: dict):
+    """FECAESolicitar. Un error que no es de comunicación (zeep convirtiendo la respuesta, por
+    ejemplo) también puede llegar después de que ARCA autorizó: sale como
+    `RespuestaNoReconocida`, para que se verifique, nunca como `ValueError` o `TypeError`."""
+    try:
+        return service.FECAESolicitar(Auth=auth, FeCAEReq=request)
+    except _COMMUNICATION_ERRORS:
+        raise
+    except Exception as e:  # noqa: BLE001 - el resultado queda incierto
+        raise RespuestaNoReconocida(
+            f"FECAESolicitar falló de forma inesperada ({type(e).__name__}); el comprobante "
+            "podría haber sido autorizado"
+        ) from None
+
+
 def _parse_cae_response(result, **datos) -> ComprobanteAutorizado:
+    """Interpreta la respuesta de FECAESolicitar. Lo que no se puede leer (un campo con otro
+    formato, uno que falta) es `RespuestaNoReconocida`, nunca `ValueError` o `TypeError`: ARCA
+    pudo haberlo autorizado, y `_emitir` lo verifica con FECompConsultar."""
+    try:
+        return _interpretar_cae(result, **datos)
+    except (WSFEError, RespuestaNoReconocida):
+        raise
+    except Exception as e:  # noqa: BLE001 - cualquier fallo al leerla deja el resultado incierto
+        # Solo el tipo, sin la excepción encadenada: su mensaje puede traer datos de la
+        # respuesta (CAE, receptor), y terminar en logs.
+        raise RespuestaNoReconocida(
+            f"Respuesta de FECAESolicitar que no se pudo interpretar ({type(e).__name__}); el "
+            "comprobante podría haber sido autorizado (la respuesta completa está en el "
+            "atributo `respuesta`)",
+            respuesta=result,
+        ) from None
+
+
+def _interpretar_cae(result, **datos) -> ComprobanteAutorizado:
     errores = _mensajes(result, "Errors", "Err")
     eventos = _mensajes(result, "Events", "Evt")
     detalles = getattr(getattr(result, "FeDetResp", None), "FECAEDetResponse", None) or []

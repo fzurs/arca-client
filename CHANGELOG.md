@@ -8,6 +8,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 - Skill para Claude Code que enseña a usar la librería en otros proyectos (`plugins/arca-client/`), instalable como plugin desde este repo (`/plugin install arca-client --marketplace fzurs/arca-client`). Cubre emisión A, B y C, cortes y reconciliación, caché del ticket de acceso según el despliegue (con ejemplos en Postgres con `pg_advisory_lock` y en Redis), WSCDC, WSPCI e integración con Django y React. `tests/test_skill.py` verifica que lo que menciona exista en la API.
 
+### Corregido
+
+- Al emitir, una respuesta de `FECAESolicitar` que no se podía leer (un campo con otro formato, como la fecha) lanzaba `ValueError` o `TypeError` aunque ARCA ya hubiera autorizado el comprobante. Quien lo tratara como error de datos podía reemitirlo y duplicar la factura. Ahora sale como `RespuestaNoReconocida` y se verifica con `FECompConsultar`, como un corte: devuelve el comprobante autorizado o `WSFEConnectionError`. Lo mismo con cualquier error inesperado de la llamada que no sea de comunicación. Un `ValueError` o `TypeError` al emitir vuelve a significar solo validación local, antes de llamar a ARCA.
+
 ### Documentación
 
 - El README documenta el rechazo 10069 de ARCA al facturar a la propia CUIT (verificado en homologación). Sin cambios de comportamiento: sigue llegando como `WSFEError`, y un test lo deja fijado.
