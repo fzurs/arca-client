@@ -254,6 +254,26 @@ def test_otros_rechazos_no_se_reintentan(wsfe):
     assert sum(r[0] == "ultimo" for r in wsfe.fake.requests) == 1
 
 
+def test_receptor_igual_al_emisor(wsfe):
+    """ARCA rechaza con 10069 (en Errors, verificado en homologación): no se valida localmente."""
+    wsfe.cuit = 30712345671  # la del certificado de prueba no tiene dígito verificador válido
+    wsfe.fake.resultado = "R"
+    wsfe.fake.errores = [(10069, "Campo DocNro no puede ser igual al del emisor.")]
+    with pytest.raises(WSFEError) as exc:
+        wsfe.create_invoice_c(
+            1,
+            10,
+            doc_tipo=DocTipo.CUIT,
+            doc_nro=wsfe.cuit,
+            condicion_iva_receptor=CondicionIVAReceptor.RESPONSABLE_MONOTRIBUTO,
+        )
+    assert exc.value.codes == [10069]
+    _, det = _detalle(wsfe)
+    assert det["DocNro"] == wsfe.cuit  # llegó a ARCA tal cual
+    assert len(_pedidos_cae(wsfe)) == 1
+    assert wsfe.fake.last == 41  # no consumió número
+
+
 def test_error_general(wsfe):
     wsfe.fake.resultado = "R"
     wsfe.fake.errores = [(600, "No se corresponden token y firma")]

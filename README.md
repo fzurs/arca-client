@@ -154,6 +154,7 @@ cuit_from_certificate("certs/homologacion/miapp.crt")  # "20123456786"
 - Informa la condición frente al IVA del receptor (obligatoria, RG 5616). Para consumidor final se completa sola; con un receptor identificado hay que indicarla.
 - Valida localmente lo básico: importe positivo con hasta 2 decimales (como `Decimal`, `int` o `str`, nunca `float`), documento y período de servicio.
 - Devuelve un `ComprobanteAutorizado` con el CAE y su vencimiento. Si el comprobante se rechaza, lanza `WSFEError` con los `errores` y `observaciones` de ARCA (los códigos están en `e.codes`).
+- No se puede facturar a uno mismo: si el receptor es la CUIT del emisor, ARCA rechaza con el código 10069 ("Campo DocNro no puede ser igual al del emisor") y no se consume número. La librería no lo valida antes: llega como cualquier otro `WSFEError` (verificado con Factura C en homologación).
 
 Ejemplo de línea de comandos:
 
