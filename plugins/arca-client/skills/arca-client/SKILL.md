@@ -6,7 +6,7 @@ description: Cómo usar la librería Python arca-client para los web services de
 # arca-client
 
 Cliente Python (`pip install "arca-client[pdf]"`, importa como `arca_client`) para los web
-services SOAP de ARCA. Esta skill está escrita para **arca-client 0.6.x**. Si el proyecto
+services SOAP de ARCA. Esta skill está escrita para **arca-client 0.7.x**. Si el proyecto
 usa otra versión, contrastá con el README del paquete instalado antes de confiar en los
 detalles.
 
