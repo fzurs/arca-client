@@ -155,6 +155,7 @@ cuit_from_certificate("certs/homologacion/miapp.crt")  # "20123456786"
 - Valida localmente lo básico: importe positivo con hasta 2 decimales (como `Decimal`, `int` o `str`, nunca `float`), documento y período de servicio.
 - Devuelve un `ComprobanteAutorizado` con el CAE y su vencimiento. Si el comprobante se rechaza, lanza `WSFEError` con los `errores` y `observaciones` de ARCA (los códigos están en `e.codes`).
 - No se puede facturar a uno mismo: si el receptor es la CUIT del emisor, ARCA rechaza con el código 10069 ("Campo DocNro no puede ser igual al del emisor") y no se consume número. La librería no lo valida antes: llega como cualquier otro `WSFEError` (verificado con Factura C en homologación).
+- En producción, un punto de venta que no está habilitado para web services se rechaza con el código 11002: ver [Punto de venta en producción](#punto-de-venta-en-producción).
 
 Ejemplo de línea de comandos:
 
@@ -232,6 +233,8 @@ wsfe.tipos_iva()  # {3: '0%', 4: '10.5%', 5: '21%', ...}
 wsfe.tipos_tributo()  # {1: 'Impuestos nacionales', ..., 7: 'Percepción de IIBB', ...}
 ```
 
+`wsfe.points_of_sale()` (`FEParamGetPtosVenta`) lista los puntos de venta de la CUIT habilitados para web services: ver [Punto de venta en producción](#punto-de-venta-en-producción).
+
 ### Cortes de comunicación
 
 Si se corta la conexión después de enviar `FECAESolicitar` (timeout, error de red, respuesta ilegible), no se sabe si ARCA autorizó el comprobante. Reintentar con `create_invoice_c` calcularía el **número siguiente** y, si el primero se había autorizado, emitiría una factura duplicada.
@@ -300,6 +303,41 @@ Path("factura.pdf").write_bytes(pdf)
 - El PDF usa Liberation Sans, incluida en la librería (licencia SIL OFL 1.1, en `arca_client/wsfe/fonts/OFL.txt`). Tiene las mismas métricas que Helvetica/Arial y cubre, además del español, otros alfabetos latinos, el griego, el cirílico y símbolos como € o ™. Los caracteres que no tiene (emojis, chino, japonés, etc.) se reemplazan por `?`.
 
 Para facturar se necesita autorizar el certificado también al servicio `wsfe` (en homologación, desde WSASS). En producción, además, hace falta un punto de venta habilitado para web services.
+
+### Punto de venta en producción
+
+En homologación ARCA acepta cualquier número de punto de venta. En producción, el punto de venta tiene que estar dado de alta para web services. Si no, ARCA responde con el código **11002** ("El punto de venta no se encuentra habilitado a usar en el presente WS"), que llega como `WSFEError` (`e.codes == [11002]`). Es un rechazo: no se emite nada ni se consume número.
+
+Verificado en producción con Factura C y Nota de Crédito C de un monotributista:
+
+- Con el punto de venta de la web o con uno que no existe, el 11002 sale ya de `last_voucher_number` (`FECompUltimoAutorizado`). Como `create_invoice_*` consulta primero el último número, falla antes de pedir el CAE. Por eso `last_voucher_number(punto_venta, tipo)` sirve para comprobar un punto de venta sin emitir.
+- Un punto de venta de **contingencia CAEA** (`EmisionTipo` "CAEA - ...") pasa `last_voucher_number`, que devuelve 0, pero al emitir ARCA lo rechaza con **10005** ("El punto de venta informado debe estar dado de alta y ser del tipo RECE"). Con CAE se emite solo desde un punto de venta del tipo "CAE".
+
+Para validar un punto de venta antes de emitir, `points_of_sale()` cubre los dos casos:
+
+```python
+ptos = wsfe.points_of_sale()
+# [PuntoVenta(numero=7, emision_tipo='CAEA - Monotributo CONTINGENCIA', bloqueado=False,
+#             fecha_baja=datetime.date(2026, 11, 11), dado_de_baja=True),
+#  PuntoVenta(numero=24, emision_tipo='CAE - Monotributo', bloqueado=False,
+#             fecha_baja=None, dado_de_baja=False)]
+habilitados = [p.numero for p in ptos if p.emite_cae]  # [24]
+```
+
+- `emite_cae` es `True` si el punto de venta es de CAE (no CAEA), no está bloqueado y no tiene baja: es lo que hace falta para `create_*`.
+- Lista también los bloqueados, los dados de baja y los CAEA. ARCA manda `FchBaja` como el texto `"NULL"` cuando no hay baja; la librería lo convierte en `None`. Un `Bloqueado` distinto de `"N"` cuenta como bloqueado.
+- En homologación ARCA no informa puntos de venta (error 602, "Sin Resultados") y `points_of_sale()` devuelve `[]`: ahí cualquier número funciona, así que para probar la conexión sirve `last_voucher_number`.
+- No está verificado si un punto de venta recién creado aparece antes en esta lista o en `last_voucher_number`.
+
+Cada punto de venta se usa solo con el sistema de emisión para el que se creó. El que se usa para facturar desde la web de ARCA ("Factura en línea" / Comprobantes en línea) no sirve para la librería. Para crear uno:
+
+1. Con clave fiscal, entrar a *Administración de puntos de venta y domicilios* con la CUIT que factura (la del certificado).
+2. Dar de alta un punto de venta nuevo con el sistema **"RECE para aplicativo y web services"** (responsable inscripto) o **"Factura Electrónica - Monotributo - Web Services"** (monotributo), y asociarle un domicilio.
+3. Usar ese número en `punto_venta=`.
+
+- Un punto de venta existente no se puede cambiar a otro sistema: hay que crear uno nuevo. El de la web se puede seguir usando desde la web.
+- La numeración del punto de venta nuevo arranca en 1. No continúa la del otro.
+- Un punto de venta recién creado puede tardar en quedar habilitado para web services: mientras tanto sigue el 11002. ARCA no informa un plazo (en el caso verificado, un día después ya estaba habilitado). Si el rechazo sigue al día siguiente, revisar el sistema elegido, la CUIT en la que se creó, el número que se pasa en `punto_venta=` y que el punto de venta no esté bloqueado ni dado de baja.
 
 ## Verificar comprobantes de proveedores (WSCDC)
 

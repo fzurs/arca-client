@@ -26,6 +26,7 @@ from .types import (
     DocTipo,
     IvaAlicuota,
     Mensaje,
+    PuntoVenta,
     TipoTributo,
     Tributo,
     _monto,
@@ -198,6 +199,22 @@ class WSFE:
         """Tipos de tributo vigentes (``FEParamGetTiposTributos``): ``{id: descripción}``."""
         result = self._service().FEParamGetTiposTributos(Auth=self._auth())
         return _parametros(result, "TributoTipo")
+
+    def points_of_sale(self) -> list[PuntoVenta]:
+        """Puntos de venta de la CUIT habilitados para web services (``FEParamGetPtosVenta``).
+
+        Incluye los bloqueados, los dados de baja y los de contingencia CAEA: para emitir
+        sirven solo los que tienen ``emite_cae``. Devuelve una lista vacía si ARCA no
+        informa ninguno (602 "Sin Resultados"), que es lo que pasa en homologación, donde
+        cualquier número funciona. Es una consulta: no emite nada.
+        """
+        result = self._service().FEParamGetPtosVenta(Auth=self._auth())
+        errores = _mensajes(result, "Errors", "Err")
+        if [e.code for e in errores] == [NOT_FOUND]:
+            return []
+        if errores:
+            raise WSFEError(errores)
+        return [_punto_venta(p) for p in _lista(result, "ResultGet", "PtoVenta") if p is not None]
 
     # --- Emisión -------------------------------------------------------------
     #
@@ -986,6 +1003,22 @@ def _interpretar_cae(result, **datos) -> ComprobanteAutorizado:
         observaciones=observaciones,
         eventos=eventos,
         **datos,
+    )
+
+
+def _punto_venta(p) -> PuntoVenta:
+    baja = str(p.FchBaja or "").strip()
+    dado_de_baja = baja.upper() not in ("", "NULL")
+    try:
+        fecha_baja = _parse_date(baja) if dado_de_baja else None
+    except ValueError:
+        fecha_baja = None
+    return PuntoVenta(
+        numero=int(p.Nro),
+        emision_tipo=str(p.EmisionTipo or ""),
+        bloqueado=str(p.Bloqueado or "").strip().upper() != "N",
+        fecha_baja=fecha_baja,
+        dado_de_baja=dado_de_baja,
     )
 
 

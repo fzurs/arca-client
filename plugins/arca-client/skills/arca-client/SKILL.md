@@ -64,6 +64,7 @@ wspci = WSPCI(wsaa)
 | Factura A o B (responsable inscripto) | `wsfe.create_invoice_a`, `wsfe.create_invoice_b` | [emision.md](references/emision.md) |
 | Notas de crédito y débito | `wsfe.create_credit_note_a`, `wsfe.create_debit_note_b`, etc. | [emision.md](references/emision.md) |
 | PDF con QR | `render_invoice_pdf`, `Item`, `Emisor`, `Receptor`, `neto_por_alicuota` | [emision.md](references/emision.md) |
+| Validar el punto de venta | `wsfe.points_of_sale`, `PuntoVenta.emite_cae` | [emision.md](references/emision.md) |
 | Cortes, rechazos, reconciliación | `WSFEConnectionError`, `wsfe.get_voucher` | [cortes-y-errores.md](references/cortes-y-errores.md) |
 | Verificar facturas de proveedores | `wscdc.verify_qr`, `wscdc.verify_voucher` | [consultas.md](references/consultas.md) |
 | Datos de un cliente por CUIT | `wspci.get_constancia` | [consultas.md](references/consultas.md) |
@@ -100,5 +101,8 @@ Qué comprobante emite cada uno:
   WSFEv1: la librería ya devuelve dataclasses (`ComprobanteAutorizado`, `Constatacion`,
   `Constancia`). Usá sus atributos.
 - Facturar a la propia CUIT: ARCA lo rechaza con 10069 (`WSFEError`, no consume número).
+- Usar en producción el punto de venta de la web de ARCA (Comprobantes en línea): ARCA
+  lo rechaza con 11002 (`WSFEError`, no consume número). Hace falta uno dado de alta para
+  web services (ver [emision.md](references/emision.md)). En homologación no aparece.
 - Suponer moneda extranjera o Factura de Crédito Electrónica MiPyME (FCE): **no están
   soportadas** (solo pesos, tipos 1, 2, 3, 6, 7, 8, 11, 12 y 13).
