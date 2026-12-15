@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/) (en `0.x`, la versión minor puede traer cambios de comportamiento: están marcados abajo).
 
+## [Sin publicar]
+
+### Agregado
+
+- `WSFE.points_of_sale()` (`FEParamGetPtosVenta`) y `PuntoVenta`: los puntos de venta de la CUIT habilitados para web services, con `emite_cae` para saber si sirven para emitir (de CAE, no de contingencia CAEA, sin bloquear ni baja). Traduce el `FchBaja` `"NULL"` de ARCA a `None` y devuelve `[]` con el 602 de homologación, que no informa puntos de venta. Formato verificado en producción y en homologación.
+
+### Documentación
+
+- El README y la skill explican cómo dar de alta un punto de venta para web services en producción y los rechazos 11002 (punto de venta de Comprobantes en línea o inexistente; sale ya de `last_voucher_number`) y 10005 (punto de venta de contingencia CAEA), verificados en producción. Sin cambios de comportamiento: sigue llegando como `WSFEError`, y un test lo deja fijado.
+
 ## [0.6.2] - 2026-12-12
 
 ### Agregado

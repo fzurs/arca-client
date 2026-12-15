@@ -158,6 +158,32 @@ class Mensaje:
 
 
 @dataclass(frozen=True)
+class PuntoVenta:
+    """Punto de venta de la CUIT habilitado para web services (``FEParamGetPtosVenta``)."""
+
+    numero: int
+    # Tal cual lo informa ARCA, ej. "CAE - Monotributo" o "CAEA - Monotributo CONTINGENCIA".
+    emision_tipo: str
+    # ARCA informa "N" o "S". Cualquier otro valor (o ninguno) cuenta como bloqueado.
+    bloqueado: bool
+    # Fecha de baja, o None si está vigente (ARCA manda el texto "NULL").
+    fecha_baja: date | None
+    # True si tiene baja, aunque ARCA mande la fecha en un formato que no se entiende.
+    dado_de_baja: bool
+
+    @property
+    def es_cae(self) -> bool:
+        """Es de CAE ("CAE - ..."), no de contingencia CAEA ni de otro régimen."""
+        return self.emision_tipo.split("-")[0].strip().upper() == "CAE"
+
+    @property
+    def emite_cae(self) -> bool:
+        """Sirve para emitir con ``create_*``: de CAE, sin bloquear y sin baja. Uno de
+        CAEA pasa ``last_voucher_number`` pero al emitir ARCA lo rechaza con 10005."""
+        return self.es_cae and not self.bloqueado and not self.dado_de_baja
+
+
+@dataclass(frozen=True)
 class IvaAlicuota:
     """IVA de una alícuota: base imponible (neto gravado) e importe."""
 

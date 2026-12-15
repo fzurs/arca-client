@@ -32,7 +32,8 @@ la API de Django. Su trabajo es no generar duplicados y mostrar bien los estados
   es justo lo que duplica facturas.
 - Los mensajes de ARCA vienen en español con un código. Mostrá ambos (el código ayuda en
   soporte). Para los frecuentes, un texto propio: 10069 = "No se puede facturar a la CUIT
-  del propio emisor".
+  del propio emisor"; 11002 = "El punto de venta no está habilitado para facturación
+  electrónica por web services. Revisalo en ARCA".
 - Importes: recibilos de la API como string (`"1210.00"`) y mostralos con
   `Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" })`. No hagas cuentas
   de IVA en el frontend con `number`: los totales los calcula el backend (la librería

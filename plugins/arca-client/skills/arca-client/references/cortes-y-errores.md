@@ -42,6 +42,11 @@ Códigos que conviene reconocer:
   comprobante de ese punto de venta y tipo.
 - **10069** (`WSFEError`): el receptor es la CUIT del emisor. Validalo antes, incluyendo el
   DNI del dueño persona física cargado como cliente.
+- **11002** y **10005** (`WSFEError`): el punto de venta no está habilitado para web
+  services con CAE (solo en producción; el 11002 sale ya de `last_voucher_number`, el
+  10005 al emitir con un punto de venta de contingencia CAEA). Es configuración en ARCA,
+  no datos del comprobante: no reintentar hasta que el usuario cree o corrija el punto de
+  venta (ver [emision.md](emision.md)).
 - `WSAAError.code`: `coe.notAuthorized` (certificado sin autorizar a `wsfe`),
   `coe.alreadyAuthenticated` (hay un TA vigente que no está en la caché: esperar hasta
   12 h), `cms.cert.expired`, `cms.cert.untrusted` (certificado de otro ambiente).

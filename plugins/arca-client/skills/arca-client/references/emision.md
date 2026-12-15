@@ -140,6 +140,7 @@ Métodos: `create_credit_note_a`, `create_debit_note_a`, `create_credit_note_b`,
 from arca_client import CbteTipo
 
 wsfe.last_voucher_number(1, CbteTipo.FACTURA_C)  # 0 si no hay ninguno
+wsfe.points_of_sale()  # [PuntoVenta(numero=24, emision_tipo='CAE - Monotributo', ...)]
 wsfe.get_voucher(1, CbteTipo.FACTURA_C, 42)  # ComprobanteAutorizado o None
 wsfe.condiciones_iva_receptor("A")  # {1: 'IVA Responsable Inscripto', 6: ...}
 wsfe.tipos_iva()
@@ -198,6 +199,50 @@ pdf = render_invoice_pdf(factura, emisor, items, Receptor("Cliente S.R.L.", "San
 ## Certificado y punto de venta
 
 Para emitir, el certificado tiene que estar autorizado al servicio `wsfe`. En producción
-hace falta además un punto de venta habilitado para web services. La librería no consulta
-los puntos de venta (`FEParamGetPtosVenta`): que el usuario lo cargue, y probalo con
-`last_voucher_number(punto_venta, tipo)`, que es una consulta segura.
+hace falta además un punto de venta habilitado para web services.
+
+Para validar el número que carga el usuario (todo son consultas, no emiten nada):
+
+```python
+from arca_client import CbteTipo, WSFEError
+
+ptos = wsfe.points_of_sale()  # list[PuntoVenta] (FEParamGetPtosVenta)
+if ptos:  # producción
+    pto = next((p for p in ptos if p.numero == numero), None)
+    if pto is None:
+        ...  # no es de web services (el de la web) o no existe; o recién creado: esperar
+    elif not pto.emite_cae:
+        ...  # CAEA (not pto.es_cae), pto.bloqueado o pto.dado_de_baja (pto.fecha_baja)
+else:  # homologación: ARCA no informa la lista (602) y cualquier número funciona
+    wsfe.last_voucher_number(numero, CbteTipo.FACTURA_C)  # prueba la conexión
+```
+
+- `PuntoVenta`: `numero`, `emision_tipo` (texto de ARCA, ej. `"CAE - Monotributo"`,
+  `"CAEA - Monotributo CONTINGENCIA"`), `bloqueado`, `fecha_baja` (`None` si vigente),
+  `dado_de_baja`, y las propiedades `es_cae` y `emite_cae` (de CAE, sin bloquear ni baja).
+  Es la única condición que vale para `create_*`. No compares `emision_tipo` a mano.
+- `points_of_sale()` lista también los dados de baja, bloqueados y CAEA. Devuelve `[]`
+  con el 602 "Sin Resultados" (homologación, verificado); otro error, `WSFEError`. En
+  producción, lista vacía significa que la CUIT no tiene ninguno de web services.
+- No hagas `if p.fecha_baja` sobre la respuesta cruda de ARCA: manda el texto `"NULL"`.
+  La librería ya lo traduce.
+
+- En homologación cualquier número funciona. En producción, un punto de venta que no es de
+  web services da **11002** (`WSFEError`, no consume número). El caso típico es usar el
+  punto de venta con el que se factura desde la web (Comprobantes en línea). Con ese o con
+  uno inexistente, el 11002 sale ya de `last_voucher_number` (verificado), así que la
+  prueba lo detecta antes de emitir.
+- `last_voucher_number` solo no alcanza: con un punto de venta de contingencia CAEA
+  devuelve 0, pero al emitir ARCA rechaza con **10005** ("debe ... ser del tipo RECE").
+  `points_of_sale()` sí lo detecta (`emite_cae` es `False`).
+- No verificado: si uno recién creado aparece antes en `points_of_sale()` o en
+  `last_voucher_number`. Si no aparece, mostrá que puede tardar, no que está mal.
+- Se crea en ARCA, en *Administración de puntos de venta y domicilios*, con el sistema
+  "RECE para aplicativo y web services" (RI) o "Factura Electrónica - Monotributo - Web
+  Services" (monotributo). Uno existente no cambia de sistema: hay que crear otro, y su
+  numeración arranca en 1.
+- Uno recién creado puede tardar en quedar habilitado (ARCA no da plazo). Si el 11002
+  sigue, que el usuario revise el sistema elegido, la CUIT en la que lo creó (la del
+  certificado) y el número configurado.
+- No hagas que la aplicación pruebe emitiendo: un comprobante autorizado en producción es
+  una factura real.

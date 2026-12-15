@@ -11,6 +11,7 @@ from .types import (
     DocTipo,
     IvaAlicuota,
     Mensaje,
+    PuntoVenta,
     TipoTributo,
     Tributo,
 )
@@ -35,6 +36,7 @@ __all__ = [
     "CondicionIVAReceptor",
     "DocTipo",
     "IvaAlicuota",
+    "PuntoVenta",
     "Mensaje",
     "TipoTributo",
     "Tributo",

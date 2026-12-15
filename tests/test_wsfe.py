@@ -274,6 +274,30 @@ def test_receptor_igual_al_emisor(wsfe):
     assert wsfe.fake.last == 41  # no consumió número
 
 
+def test_punto_de_venta_no_habilitado(wsfe):
+    """En producción, un punto de venta que no es de web services (el de la web, o uno
+    inexistente) da 11002 ya en FECompUltimoAutorizado (verificado): no se pide el CAE."""
+
+    def fail(**kwargs):
+        return _t(
+            "FERecuperaLastCbteResponse",
+            CbteNro=0,
+            Errors=_array(
+                "Err",
+                [(11002, "El punto de venta no se encuentra habilitado a usar en el presente WS.")],
+            ),
+        )
+
+    wsfe.fake.FECompUltimoAutorizado = fail
+    with pytest.raises(WSFEError) as exc:
+        wsfe.last_voucher_number(2, CbteTipo.FACTURA_C)
+    assert exc.value.codes == [11002]
+    with pytest.raises(WSFEError) as exc:
+        wsfe.create_invoice_c(2, 10)
+    assert exc.value.codes == [11002]
+    assert _pedidos_cae(wsfe) == []
+
+
 def test_error_general(wsfe):
     wsfe.fake.resultado = "R"
     wsfe.fake.errores = [(600, "No se corresponden token y firma")]
@@ -1013,3 +1037,61 @@ def test_tipos_iva_y_tributos(wsfe):
     assert wsfe.tipos_iva() == {5: "21%"}
     with pytest.raises(WSFEError, match="600"):
         wsfe.tipos_tributo()
+
+
+def _ptos_venta(*ptos):
+    return _t(
+        "FEPtoVentaResponse",
+        ResultGet=_t(
+            "ArrayOfPtoVenta",
+            PtoVenta=[
+                _t("PtoVenta", Nro=n, EmisionTipo=t, Bloqueado=b, FchBaja=f) for n, t, b, f in ptos
+            ],
+        ),
+    )
+
+
+def test_points_of_sale(wsfe):
+    """Formato real de producción (verificado): FchBaja "NULL" si está vigente."""
+    wsfe.fake.FEParamGetPtosVenta = lambda Auth: _ptos_venta(
+        (7, "CAEA - Monotributo CONTINGENCIA", "N", "20261111"),
+        (24, "CAE - Monotributo", "N", "NULL"),
+        (25, "CAE - Monotributo", "S", "NULL"),
+    )
+    caea, vigente, bloqueado = wsfe.points_of_sale()
+    assert vigente.numero == 24
+    assert vigente.emision_tipo == "CAE - Monotributo"
+    assert (vigente.bloqueado, vigente.fecha_baja, vigente.dado_de_baja) == (False, None, False)
+    assert vigente.es_cae and vigente.emite_cae
+    assert not caea.es_cae and not caea.emite_cae
+    assert caea.dado_de_baja and caea.fecha_baja == date(2026, 11, 11)
+    assert bloqueado.bloqueado and bloqueado.es_cae and not bloqueado.emite_cae
+
+
+def test_points_of_sale_valores_raros_no_habilitan(wsfe):
+    wsfe.fake.FEParamGetPtosVenta = lambda Auth: _ptos_venta(
+        (1, "CAE - RECE", None, "2026-11-11"),
+        (2, "CAE", "N", None),
+    )
+    raro, sin_baja = wsfe.points_of_sale()
+    assert raro.bloqueado  # sin "N" no se supone desbloqueado
+    assert raro.dado_de_baja and raro.fecha_baja is None
+    assert not raro.emite_cae
+    assert sin_baja.emite_cae
+
+
+def test_points_of_sale_sin_resultados(wsfe):
+    """Homologación responde 602 "Sin Resultados" (verificado): lista vacía."""
+    wsfe.fake.FEParamGetPtosVenta = lambda Auth: _t(
+        "FEPtoVentaResponse",
+        Errors=_array("Err", [(602, "Sin Resultados: - Metodo FEParamGetPtosVenta")]),
+    )
+    assert wsfe.points_of_sale() == []
+
+
+def test_points_of_sale_error(wsfe):
+    wsfe.fake.FEParamGetPtosVenta = lambda Auth: _t(
+        "FEPtoVentaResponse", Errors=_array("Err", [(600, "token inválido")])
+    )
+    with pytest.raises(WSFEError, match="600"):
+        wsfe.points_of_sale()
